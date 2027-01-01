@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: backend, namespace: student}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: backend}}
+  template:
+    metadata: {labels: {app: backend}}
+    spec:
+      containers:
+        - name: backend
+          image: BACKEND_IMAGE
+          ports: [{containerPort: 5000}]
+          envFrom: [{configMapRef: {name: app-config}}]
+          env:
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: db-secret, key: password}}
+          readinessProbe:
+            httpGet: {path: /api/health, port: 5000}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: backend, namespace: student}
+spec:
+  selector: {app: backend}
+  ports: [{port: 5000}]

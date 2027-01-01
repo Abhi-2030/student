@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Student Management</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#1b2a41}
+h1{border-bottom:4px solid #2f6f5e;padding-bottom:8px}
+input,button{padding:8px;margin:0 6px 8px 0;font:inherit}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:8px;border-bottom:1px solid #ccd}
+</style>
+</head>
+<body>
+<h1>Student Management</h1>
+<form id="f">
+<input id="name" placeholder="Name" required>
+<input id="email" type="email" placeholder="Email" required>
+<input id="course" placeholder="Course" required>
+<button>Save student</button>
+</form>
+<p id="msg" role="status"></p>
+<div class="wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Course</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+<script>
+const $ = id => document.getElementById(id);
+let editId = null;
+async function api(path, options) {
+  const res = await fetch('/api/students' + path, options);
+  if (!res.ok) throw new Error('Request failed (' + res.status + ')');
+  return res.json();
+}
+async function load() {
+  const list = await api('');
+  $('rows').replaceChildren(...list.map(s => {
+    const tr = document.createElement('tr');
+    for (const v of [s.name, s.email, s.course]) tr.insertCell().textContent = v;
+    const cell = tr.insertCell();
+    const button = (text, fn) => {
+      const b = document.createElement('button');
+      b.textContent = text; b.onclick = () => fn().catch(show); cell.append(b);
+    };
+    button('Edit', async () => {
+      editId = s.id;
+      for (const k of ['name','email','course']) $(k).value = s[k];
+    });
+    button('Delete', async () => { await api('/' + s.id, { method: 'DELETE' }); await load(); });
+    return tr;
+  }));
+}
+const show = e => $('msg').textContent = e.message;
+$('f').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api(editId ? '/' + editId : '', {
+      method: editId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: $('name').value, email: $('email').value, course: $('course').value })
+    });
+    editId = null; e.target.reset(); $('msg').textContent = 'Saved'; await load();
+  } catch (err) { show(err); }
+};
+load().catch(show);
+</script>
+</body>
+</html>
